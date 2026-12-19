@@ -1,3 +1,4 @@
+
 name: ROVAD VR Android Build
 
 on:
@@ -19,8 +20,14 @@ jobs:
         run: |
           mkdir UnityProject
           ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Unity ZIP not found"
+            exit 1
+          fi
           unzip -q "$ZIP_FILE" -d UnityProject
-          ls -la UnityProject
+          test -d UnityProject/Assets
+          test -d UnityProject/Packages
+          test -d UnityProject/ProjectSettings
 
       - name: Build APK
         uses: game-ci/unity-builder@v4
@@ -33,7 +40,7 @@ jobs:
           targetPlatform: Android
           buildName: ROVAD-VR
           buildsPath: builds
-          androidAppBundle: false
+          allowDirtyBuild: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
