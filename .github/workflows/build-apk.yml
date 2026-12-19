@@ -2,8 +2,7 @@ name: ROVAD VR Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,16 +15,16 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -33,16 +32,14 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir -p "$RUNNER_TEMP/rovad"
-          unzip -q ROVAD-VR-Final-Android-Source.zip \
-            -d "$RUNNER_TEMP/rovad"
+          unzip -q ROVAD-VR-Final-Android-Source.zip -d "$RUNNER_TEMP/rovad"
+          rsync -a --exclude='.github/' "$RUNNER_TEMP/rovad/" ./
 
-          rsync -a --exclude='.github/' \
-            "$RUNNER_TEMP/rovad/" ./
-
-      - name: Fix Kotlin singleLine error
+      - name: Fix Kotlin source
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           files = list(Path("app/src/main/java").rglob("MainActivity.kt"))
           if not files:
@@ -50,16 +47,18 @@ jobs:
 
           for file in files:
               source = file.read_text()
-              source = source.replace(
-                  ".singleLine = true",
-                  ".isSingleLine = true"
-              )
+              source = re.sub(r'\.singleLine\b', '.isSingleLine', source)
+              source = re.sub(r'\bsingleLine\s*=', 'isSingleLine =', source)
               file.write_text(source)
-              print("Fixed:", file)
+
+              if re.search(r'\bsingleLine\b', source):
+                  raise SystemExit("ERROR: singleLine still exists")
+
+              print("Source fixed:", file)
           PY
 
       - name: Build APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
